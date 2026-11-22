@@ -13,10 +13,13 @@ function genWeeks(startUtc: Date, weeks: number): WeekRangeISO[] {
 }
 
 // 2026 NFL: estimated kickoff Thu Sep 10 (Thursday after Labor Day) → open
-// Tue Sep 8 00:00:00Z, weekly windows. Must match the season=2026 rows in
-// public.weeks (see supabase/migrations/2026-08-10f_*.sql) — update both
-// together once the real schedule is published.
-const NFL_SEASON_OPEN_UTC = new Date(Date.UTC(2026, 8, 8, 0, 0, 0)); // 2026-09-08T00:00:00Z
+// Tue Sep 8 10:00:00Z, weekly windows. Must match the season=2026 rows in
+// public.weeks (see supabase/migrations/2026-08-10f_*.sql and the
+// 2026-09-20 Tuesday-10am shift) — update both together once the real
+// schedule is published. This window filters which games the picks page
+// lists, so if it ends before the DB week does, the last game of the week
+// (Monday Night Football, ~01:15Z Tuesday) silently vanishes from the list.
+const NFL_SEASON_OPEN_UTC = new Date(Date.UTC(2026, 8, 8, 10, 0, 0)); // 2026-09-08T10:00:00Z
 export const nflWeeks: WeekRangeISO[] = genWeeks(NFL_SEASON_OPEN_UTC, 18);
 
 // --- helpers -----------------------------------------------------------------
