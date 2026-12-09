@@ -18,6 +18,7 @@ import { avatarColor, initials } from "@/lib/avatar";
 import { alert } from "@/lib/alert";
 import { colors as theme } from "@/lib/theme";
 import { getOpenWeek } from "@/lib/openWeek";
+import { isNflDoubleLockWeek } from "@/lib/doubleLock";
 import { recordLabel, winPct, EMPTY_RECORD, type SeasonRecord } from "@/lib/records";
 import TapeCorner from "@/components/TapeCorner";
 
@@ -157,7 +158,8 @@ export default function GroupsIndex() {
             if (isGapWeek && cfbWeek) {
               return !has(uid, "cfb", cfbWeek.week, 1) || !has(uid, "cfb", cfbWeek.week, 2);
             }
-            const needsNfl = !!nflWeek && !has(uid, "nfl", nflWeek.week, 1);
+            const needsNfl = !!nflWeek && (!has(uid, "nfl", nflWeek.week, 1)
+              || (isNflDoubleLockWeek(nflWeek) && !has(uid, "nfl", nflWeek.week, 2)));
             const needsCfb = !!cfbWeek && !has(uid, "cfb", cfbWeek.week, 1);
             return needsNfl || needsCfb;
           };

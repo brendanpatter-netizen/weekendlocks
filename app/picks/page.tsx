@@ -18,6 +18,7 @@ import { pickLabel, matchupSuffix } from "@/lib/pickLabel";
 import { alert } from "@/lib/alert";
 import { getOpenWeek, type OpenWeek } from "@/lib/openWeek";
 import { displayWeek } from "@/lib/weekLabel";
+import { isNflDoubleLockWeek } from "@/lib/doubleLock";
 import { logoUri } from "@/lib/teamLogos";
 import { colors as theme } from "@/lib/theme";
 import LockIcon from "@/components/LockIcon";
@@ -34,6 +35,7 @@ function getTeamLogo(name?: string | null): string | null {
 type MarketKey = "spreads" | "totals" | "h2h";
 type CurrentPick = { market: string; team: string | null; line: string | null; side: string | null; game_id: number | null };
 type GameRow = { home: string; away: string; kickoff_at: string };
+type GroupPick = { user_id: string; display_name: string; market: string; slot: number; side: string | null; game_id: number | null };
 
 // All three markets render together as one grid per game (favorite/dog rows
 // x spread/total/moneyline columns) instead of a tab per market — a member
@@ -150,11 +152,33 @@ export default function NFLPicksPage() {
     oddsFormat: "american",
   });
 
-  const [currentPick, setCurrentPick] = useState<CurrentPick | null>(null);
-  const [myPickGame, setMyPickGame] = useState<GameRow | null>(null);
+  // Normally one NFL lock a week; two in the one-off weeks in lib/doubleLock.
+  const isDoubleWeek = isNflDoubleLockWeek(openWeek);
+  const [activeSlot, setActiveSlot] = useState<1 | 2>(1);
+  useEffect(() => { setActiveSlot(1); }, [week]);
+
+  const [userId, setUserId] = useState<string | null>(null);
+  const [myPicks, setMyPicks] = useState<Map<number, CurrentPick>>(new Map());
+  const [groupPicks, setGroupPicks] = useState<GroupPick[]>([]);
+  const [gamesById, setGamesById] = useState<Map<number, GameRow>>(new Map());
   const [saved, setSaved] = useState(false);
-  // outcome key ("gameKey|market|side") -> the group member who already holds it.
-  const [takenBy, setTakenBy] = useState<Map<string, string>>(new Map());
+
+  const currentPick = myPicks.get(activeSlot) ?? null;
+  const myPickGame = currentPick?.game_id ? gamesById.get(currentPick.game_id) ?? null : null;
+
+  // outcome key ("gameKey|market|side") -> who holds it. Your own other lock
+  // counts too: both locks can't sit on the same outcome.
+  const takenBy = useMemo(() => {
+    const taken = new Map<string, string>();
+    groupPicks.forEach((p) => {
+      if (p.user_id === userId && p.slot === activeSlot) return;
+      const g = p.game_id ? gamesById.get(p.game_id) : null;
+      if (!g) return;
+      const label = p.user_id === userId ? `Your Lock #${p.slot}` : p.display_name;
+      taken.set(`${gameKey(g.home, g.away)}|${p.market}|${p.side}`, label);
+    });
+    return taken;
+  }, [groupPicks, userId, activeSlot, gamesById]);
 
   // A game already underway can't be un-picked or re-picked — once it's
   // started, that lock is final. computeSide()'s "team" fallback (an
@@ -163,41 +187,34 @@ export default function NFLPicksPage() {
   const myPickStarted =
     !!myPickGame && new Date(myPickGame.kickoff_at).getTime() <= Date.now();
 
-  // Load whatever pick already exists for this group + week (to highlight
+  // Load whatever picks already exist for this group + week (to highlight
   // and enable "Clear my pick"), plus every other group member's current
-  // pick, so outcomes they've already locked in can be shown as taken.
+  // picks, so outcomes they've already locked in can be shown as taken.
   async function loadPickState(uid: string) {
-    const [{ data: mine }, { data: groupPicks }] = await Promise.all([
-      supabase.from("picks").select("market, team, line, side, game_id")
-        .eq("user_id", uid).eq("group_id", groupId).eq("sport", "nfl").eq("week", week)
-        .maybeSingle(),
-      supabase.from("picks_feed").select("user_id, display_name, market, team, line, side, game_id")
+    const [{ data: mine }, { data: feed }] = await Promise.all([
+      supabase.from("picks").select("slot, market, team, line, side, game_id")
+        .eq("user_id", uid).eq("group_id", groupId).eq("sport", "nfl").eq("week", week),
+      supabase.from("picks_feed").select("user_id, display_name, market, team, line, slot, side, game_id")
         .eq("group_id", groupId).eq("sport", "nfl").eq("week", week),
     ]);
-    setCurrentPick((mine as CurrentPick) ?? null);
+    const bySlot = new Map<number, CurrentPick>();
+    (mine ?? []).forEach((r: any) => bySlot.set(r.slot, r));
 
     const gameIds = Array.from(new Set(
-      [mine?.game_id, ...(groupPicks ?? []).map((p: any) => p.game_id)].filter(Boolean)
+      [...(mine ?? []).map((r: any) => r.game_id), ...(feed ?? []).map((p: any) => p.game_id)].filter(Boolean)
     ));
-    const { data: gamesById } = gameIds.length
+    const { data: gamesRows } = gameIds.length
       ? await supabase.from("games").select("id, home, away, kickoff_at").in("id", gameIds)
       : { data: [] as any[] };
-    const gameById = new Map((gamesById ?? []).map((g: any) => [g.id, g]));
 
-    setMyPickGame(mine?.game_id ? gameById.get(mine.game_id) ?? null : null);
-
-    const taken = new Map<string, string>();
-    (groupPicks ?? []).forEach((p: any) => {
-      if (p.user_id === uid) return; // your own pick isn't "taken", it's just yours
-      const g = gameById.get(p.game_id);
-      if (!g) return;
-      taken.set(`${gameKey(g.home, g.away)}|${p.market}|${p.side}`, p.display_name);
-    });
-    setTakenBy(taken);
+    setUserId(uid);
+    setMyPicks(bySlot);
+    setGroupPicks((feed ?? []) as GroupPick[]);
+    setGamesById(new Map((gamesRows ?? []).map((g: any) => [g.id, g])));
   }
 
   useEffect(() => {
-    if (!groupId || !week) { setCurrentPick(null); setTakenBy(new Map()); return; }
+    if (!groupId || !week) { setMyPicks(new Map()); setGroupPicks([]); return; }
     let mounted = true;
     (async () => {
       const { data: auth } = await supabase.auth.getUser();
@@ -241,7 +258,7 @@ export default function NFLPicksPage() {
       group_id: groupId,
       sport: "nfl" as const,
       week,
-      slot: 1, // NFL only ever has one lock a week — CFB is the one with a 2nd slot, for the gap weeks before NFL opens
+      slot: activeSlot,
       game_id: gameId,
       market,
       team,
@@ -257,14 +274,13 @@ export default function NFLPicksPage() {
 
     if (upsertErr) {
       if (upsertErr.code === "23505" && upsertErr.message?.includes("picks_unique_outcome_per_group")) {
-        alert("Already taken", "Another member of your group just locked in that pick — choose a different one.");
+        alert("Already taken", "Another member of your group (or your other lock) already has that pick — choose a different one.");
         await loadPickState(user.id);
         return;
       }
       alert("Could not save pick", upsertErr.message);
       return;
     }
-    setCurrentPick({ market, team, line, side, game_id: gameId });
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
     await loadPickState(user.id);
@@ -281,9 +297,8 @@ export default function NFLPicksPage() {
       .eq("group_id", groupId)
       .eq("sport", "nfl")
       .eq("week", week)
-      .eq("slot", 1);
+      .eq("slot", activeSlot);
     if (delErr) { alert("Could not clear pick", delErr.message); return; }
-    setCurrentPick(null);
     await loadPickState(user.id);
   }
 
@@ -310,10 +325,31 @@ export default function NFLPicksPage() {
         </View>
       )}
 
+      {isDoubleWeek && (
+        <View style={styles.gapNotice}>
+          <Text style={styles.gapNoticeText}>
+            No college slate this week — pick two NFL locks.
+          </Text>
+        </View>
+      )}
+
+      {groupId && week > 0 && isDoubleWeek && (
+        <View style={styles.slotRow}>
+          {([1, 2] as const).map((s) => (
+            <Pressable key={s} onPress={() => setActiveSlot(s)}
+              style={[styles.slotTab, activeSlot === s && styles.slotTabActive]}>
+              <Text style={[styles.slotTabText, activeSlot === s && styles.slotTabTextActive]}>
+                Lock #{s}{myPicks.get(s) ? " ✓" : ""}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
       {groupId && week > 0 && (
         <View style={styles.pickStatus}>
           <Text style={styles.pickStatusText}>
-            {saved ? "✓ Pick saved: " : "Your pick: "}
+            {saved ? "✓ Pick saved: " : isDoubleWeek ? `Lock #${activeSlot}: ` : "Your pick: "}
             {pickLabel(currentPick) ?? "none yet"}
             {(() => {
               const suffix = matchupSuffix(currentPick?.market ?? null, myPickGame);
@@ -526,6 +562,18 @@ const styles = StyleSheet.create({
     paddingVertical: 10, paddingHorizontal: 12,
   },
   pickStatusText: { flex: 1, fontWeight: "700", color: "#0C1712" },
+
+  gapNotice: { backgroundColor: "#EFF6FF", borderColor: "#BFDBFE", borderWidth: 1, borderRadius: 8, padding: 10 },
+  gapNoticeText: { color: "#1D4ED8", fontSize: 13 },
+
+  slotRow: { flexDirection: "row", gap: 8 },
+  slotTab: {
+    flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: "center",
+    borderWidth: 1.5, borderColor: "rgba(12,23,18,0.18)", borderStyle: "dashed", backgroundColor: "#F5F3E7",
+  },
+  slotTabActive: { backgroundColor: "#0B735F", borderColor: "#0B735F", borderStyle: "solid" },
+  slotTabText: { fontWeight: "800", color: "#0C1712", fontSize: 13 },
+  slotTabTextActive: { color: "white" },
 
   noLiveWeek: {
     position: "relative", alignItems: "center", gap: 4, backgroundColor: "#F5F3E7",

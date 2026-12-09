@@ -39,6 +39,7 @@ import { EMPTY_RECORD, rankValue, type SeasonRecord } from "@/lib/records";
 import { getOpenWeek, getNextWeek, type OpenWeek } from "@/lib/openWeek";
 import { displayWeek } from "@/lib/weekLabel";
 import { colors as theme } from "@/lib/theme";
+import { isNflDoubleLockWeek } from "@/lib/doubleLock";
 import GroupChat from "@/components/GroupChat";
 import WeeklyPicksGrid from "@/components/WeeklyPicksGrid";
 import WeeklyRecap from "@/components/WeeklyRecap";
@@ -219,7 +220,8 @@ export default function GroupDashboardPage() {
           if (isGapWeek && cfbOpenWeek) {
             return !has(m.user_id, "cfb", cfbOpenWeek.week, 1) || !has(m.user_id, "cfb", cfbOpenWeek.week, 2);
           }
-          const needsNfl = !!nflOpenWeek && !has(m.user_id, "nfl", nflOpenWeek.week, 1);
+          const needsNfl = !!nflOpenWeek && (!has(m.user_id, "nfl", nflOpenWeek.week, 1)
+            || (isNflDoubleLockWeek(nflOpenWeek) && !has(m.user_id, "nfl", nflOpenWeek.week, 2)));
           const needsCfb = !!cfbOpenWeek && !has(m.user_id, "cfb", cfbOpenWeek.week, 1);
           return needsNfl || needsCfb;
         })

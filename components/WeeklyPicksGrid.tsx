@@ -173,7 +173,11 @@ export default function WeeklyPicksGrid({
                     CFB's season ends. */}
                 <View style={styles.weekCell}><Text style={styles.weekCellText}>Wk {row}</Text></View>
                 {members.map((m) => {
-                  const cfb = grid.get(cellKey(m.user_id, "cfb", row, 1));
+                  const cfbLock1 = grid.get(cellKey(m.user_id, "cfb", row, 1));
+                  // A double-NFL week (lib/doubleLock) has no college game,
+                  // so the 2nd NFL lock borrows the empty NCAA cell.
+                  const nflLock2 = grid.get(cellKey(m.user_id, "nfl", row, 2));
+                  const cfb = cfbLock1 ?? nflLock2;
                   const nfl = grid.get(cellKey(m.user_id, "nfl", row, 1));
                   // The gap-week 2nd CFB lock (see isGapWeek in college.tsx)
                   // only ever gets made for a row that has no concurrent NFL
@@ -187,7 +191,7 @@ export default function WeeklyPicksGrid({
                   const weekLabel = `Wk ${row}`;
                   return (
                     <View key={m.user_id} style={{ flexDirection: "row" }}>
-                      <PickCell cell={cfb} onOpen={() => cfb && setOpenCell({ memberName: m.display_name, weekLabel, cell: cfb })} />
+                      <PickCell cell={cfb} isSecondCfbLock={!cfbLock1 && !!nflLock2} onOpen={() => cfb && setOpenCell({ memberName: m.display_name, weekLabel, cell: cfb })} />
                       <PickCell cell={secondCell} isSecondCfbLock={showingCfbLock2} onOpen={() => secondCell && setOpenCell({ memberName: m.display_name, weekLabel, cell: secondCell })} />
                     </View>
                   );
