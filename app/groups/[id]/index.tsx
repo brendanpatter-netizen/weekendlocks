@@ -38,6 +38,7 @@ import { alert } from "@/lib/alert";
 import { EMPTY_RECORD, rankValue, type SeasonRecord } from "@/lib/records";
 import { getOpenWeek, getNextWeek, type OpenWeek } from "@/lib/openWeek";
 import { displayWeek } from "@/lib/weekLabel";
+import { cfbWeekLabel } from "@/lib/cfbPlayoff";
 import { colors as theme } from "@/lib/theme";
 import { isNflDoubleLockWeek } from "@/lib/doubleLock";
 import GroupChat from "@/components/GroupChat";
@@ -311,14 +312,14 @@ export default function GroupDashboardPage() {
             disabled={!cfbOpenWeek}
             onPress={() => router.push({ pathname: "/picks/college", params: { group: groupId } } as Href)}
             accessibilityRole="button"
-            accessibilityLabel={cfbOpenWeek ? `Make CFB picks, week ${displayWeek(cfbOpenWeek.week, "cfb")} is live` : "CFB picks, not live yet"}
+            accessibilityLabel={cfbOpenWeek ? `Make CFB picks, ${cfbWeekLabel(cfbOpenWeek).toLowerCase()} is live` : "CFB picks, not live yet"}
           >
             <View style={[styles.pickCtaIcon, { backgroundColor: "#E6F1FB" }]}>
               <Image source={{ uri: NCAA_LEAGUE_LOGO }} style={[styles.pickCtaLogo, !cfbOpenWeek && styles.pickCtaLogoDisabled]} resizeMode="contain" />
             </View>
             <Text style={[styles.pickCtaTitle, !cfbOpenWeek && styles.pickCtaTitleDisabled]}>CFB</Text>
             <Text style={styles.pickCtaSub}>
-              {cfbOpenWeek ? `Week ${displayWeek(cfbOpenWeek.week, "cfb")} now live` : cfbOpenWeek === null ? "Not live yet" : "Loading…"}
+              {cfbOpenWeek ? `${cfbWeekLabel(cfbOpenWeek)} now live` : cfbOpenWeek === null ? "Not live yet" : "Loading…"}
             </Text>
           </Pressable>
         </View>
@@ -339,7 +340,7 @@ export default function GroupDashboardPage() {
             <Image source={{ uri: NCAA_LEAGUE_LOGO }} style={styles.heroScheduleLogo} resizeMode="contain" />
             <Text style={styles.heroScheduleText} numberOfLines={1}>
               {cfbOpenWeek
-                ? `Wk ${displayWeek(cfbOpenWeek.week, "cfb")} · ${formatWindow(cfbOpenWeek)}`
+                ? `${cfbWeekLabel(cfbOpenWeek, true)} · ${formatWindow(cfbOpenWeek)}`
                 : cfbNextWeek
                 ? `Opens ${formatDate(cfbNextWeek.opensAt)}`
                 : cfbOpenWeek === null ? "Not live" : "Checking…"}

@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "@/lib/supabase";
 import { getOpenOrRecentWeek, type OpenWeek } from "@/lib/openWeek";
 import { displayWeek } from "@/lib/weekLabel";
+import { cfbWeekLabel } from "@/lib/cfbPlayoff";
 import { formatLine } from "@/lib/pickLabel";
 import { computeLiveResult, type LiveResult } from "@/lib/liveResult";
 import { fetchGameClocks, findGameClock, type GameClock } from "@/lib/gameClock";
@@ -425,7 +426,7 @@ export default function LiveBoard({ groupId }: { groupId: string }) {
           <Text style={styles.subheading}>
             {nflWeek ? `NFL Week ${displayWeek(nflWeek.week, "nfl")}` : "NFL not live"}
             {"  ·  "}
-            {cfbWeek ? `CFB Week ${displayWeek(cfbWeek.week, "cfb")}` : "CFB not live"}
+            {cfbWeek ? (cfbWeekLabel(cfbWeek).startsWith("CFP") ? cfbWeekLabel(cfbWeek) : `CFB ${cfbWeekLabel(cfbWeek)}`) : "CFB not live"}
             {secondsAgo != null && `  ·  updated ${secondsAgo}s ago`}
           </Text>
 

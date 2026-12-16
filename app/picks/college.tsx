@@ -12,6 +12,7 @@ import { pickLabel, matchupSuffix } from "@/lib/pickLabel";
 import { alert } from "@/lib/alert";
 import { getOpenWeek, type OpenWeek } from "@/lib/openWeek";
 import { displayWeek } from "@/lib/weekLabel";
+import { cfpRound, isCfpGame } from "@/lib/cfbPlayoff";
 import { logoUri } from "@/lib/teamLogos";
 import { colors as theme } from "@/lib/theme";
 import LockIcon from "@/components/LockIcon";
@@ -138,11 +139,18 @@ export default function CFBPicksPage() {
   const [activeSlot, setActiveSlot] = useState<1 | 2>(1);
   useEffect(() => { setActiveSlot(1); }, [week]);
 
-  const { data: games, loading, error } = useOdds("americanfootball_ncaaf", week, {
+  const { data: allGames, loading, error } = useOdds("americanfootball_ncaaf", week, {
     markets: ["spreads", "totals", "h2h"],
     region: "us",
     oddsFormat: "american",
   });
+
+  // Playoff weeks list only College Football Playoff games, not the bowl slate.
+  const playoffRound = cfpRound(openWeek);
+  const games = useMemo(
+    () => (playoffRound ? (allGames ?? []).filter(isCfpGame) : allGames),
+    [allGames, playoffRound]
+  );
 
   const [userId, setUserId] = useState<string | null>(null);
   const [myPicks, setMyPicks] = useState<Map<number, CurrentPick>>(new Map());
@@ -289,7 +297,9 @@ export default function CFBPicksPage() {
         <View style={styles.pageTitleRow}>
           <LockIcon size={22} color="#F5F3E7" />
           <Text style={styles.pageTitle}>
-            This Weekend's CFB Locks{openWeek ? ` — Week ${displayWeek(openWeek.week, "cfb")}` : ""}
+            {playoffRound
+              ? `CFP Locks — ${playoffRound}`
+              : `This Weekend's CFB Locks${openWeek ? ` — Week ${displayWeek(openWeek.week, "cfb")}` : ""}`}
           </Text>
         </View>
         <Pressable
@@ -309,7 +319,9 @@ export default function CFBPicksPage() {
       {isGapWeek && (
         <View style={styles.gapNotice}>
           <Text style={styles.gapNoticeText}>
-            NFL hasn't opened yet — pick two CFB locks this week instead of one CFB + one NFL.
+            {playoffRound
+              ? "No NFL slate this week — pick two playoff locks instead of one CFB + one NFL."
+              : "NFL hasn't opened yet — pick two CFB locks this week instead of one CFB + one NFL."}
           </Text>
         </View>
       )}
