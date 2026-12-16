@@ -21,6 +21,7 @@ import { displayWeek } from "@/lib/weekLabel";
 import { isNflDoubleLockWeek } from "@/lib/doubleLock";
 import { logoUri } from "@/lib/teamLogos";
 import { colors as theme } from "@/lib/theme";
+import { isSeasonOver } from "@/lib/seasonEnd";
 import LockIcon from "@/components/LockIcon";
 import TapeCorner from "@/components/TapeCorner";
 
@@ -376,8 +377,8 @@ export default function NFLPicksPage() {
       ) : openWeek === null ? (
         <View style={styles.noLiveWeek}>
           <TapeCorner />
-          <Text style={styles.noLiveWeekTitle}>No NFL week is live right now</Text>
-          <Text style={styles.noLiveWeekBody}>Picks open once the next week's window starts — check back soon.</Text>
+          <Text style={styles.noLiveWeekTitle}>{isSeasonOver() ? "That's a wrap on the 2026 season" : "No NFL week is live right now"}</Text>
+          <Text style={styles.noLiveWeekBody}>{isSeasonOver() ? "The season ended with the last NFL game. Check the group's final standings." : "Picks open once the next week's window starts — check back soon."}</Text>
         </View>
       ) : (
       <>

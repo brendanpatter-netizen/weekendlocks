@@ -9,8 +9,6 @@ import { displayWeek } from "@/lib/weekLabel";
 const CFP_ROUNDS: Record<string, string> = {
   "2026-12-15": "First Round", // Dec 18-19
   "2026-12-29": "Quarterfinals", // Dec 30 + Jan 1
-  "2027-01-12": "Semifinals", // Jan 14-15
-  "2027-01-19": "National Championship", // Jan 25
 };
 
 // Odds API team names for the 12-team field (selected Dec 6, 2026).

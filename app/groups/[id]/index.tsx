@@ -39,6 +39,7 @@ import { EMPTY_RECORD, rankValue, type SeasonRecord } from "@/lib/records";
 import { getOpenWeek, getNextWeek, type OpenWeek } from "@/lib/openWeek";
 import { displayWeek } from "@/lib/weekLabel";
 import { cfbWeekLabel } from "@/lib/cfbPlayoff";
+import { isSeasonOver } from "@/lib/seasonEnd";
 import { colors as theme } from "@/lib/theme";
 import { isNflDoubleLockWeek } from "@/lib/doubleLock";
 import GroupChat from "@/components/GroupChat";
@@ -304,7 +305,7 @@ export default function GroupDashboardPage() {
             </View>
             <Text style={[styles.pickCtaTitle, !nflOpenWeek && styles.pickCtaTitleDisabled]}>NFL</Text>
             <Text style={styles.pickCtaSub}>
-              {nflOpenWeek ? `Week ${displayWeek(nflOpenWeek.week, "nfl")} now live` : nflOpenWeek === null ? "Not live yet" : "Loading…"}
+              {nflOpenWeek ? `Week ${displayWeek(nflOpenWeek.week, "nfl")} now live` : nflOpenWeek === null ? (isSeasonOver() ? "Season complete" : "Not live yet") : "Loading…"}
             </Text>
           </Pressable>
           <Pressable
@@ -319,7 +320,7 @@ export default function GroupDashboardPage() {
             </View>
             <Text style={[styles.pickCtaTitle, !cfbOpenWeek && styles.pickCtaTitleDisabled]}>CFB</Text>
             <Text style={styles.pickCtaSub}>
-              {cfbOpenWeek ? `${cfbWeekLabel(cfbOpenWeek)} now live` : cfbOpenWeek === null ? "Not live yet" : "Loading…"}
+              {cfbOpenWeek ? `${cfbWeekLabel(cfbOpenWeek)} now live` : cfbOpenWeek === null ? (isSeasonOver() ? "Season complete" : "Not live yet") : "Loading…"}
             </Text>
           </Pressable>
         </View>
@@ -332,7 +333,7 @@ export default function GroupDashboardPage() {
                 ? `Wk ${displayWeek(nflOpenWeek.week, "nfl")} · ${formatWindow(nflOpenWeek)}`
                 : nflNextWeek
                 ? `Opens ${formatDate(nflNextWeek.opensAt)}`
-                : nflOpenWeek === null ? "Not live" : "Checking…"}
+                : nflOpenWeek === null ? (isSeasonOver() ? "Season over" : "Not live") : "Checking…"}
             </Text>
           </View>
           <View style={styles.heroScheduleDivider} />
@@ -343,7 +344,7 @@ export default function GroupDashboardPage() {
                 ? `${cfbWeekLabel(cfbOpenWeek, true)} · ${formatWindow(cfbOpenWeek)}`
                 : cfbNextWeek
                 ? `Opens ${formatDate(cfbNextWeek.opensAt)}`
-                : cfbOpenWeek === null ? "Not live" : "Checking…"}
+                : cfbOpenWeek === null ? (isSeasonOver() ? "Season over" : "Not live") : "Checking…"}
             </Text>
           </View>
         </View>
